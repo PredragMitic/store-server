@@ -1,0 +1,119 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Product ───────────────────────────────────────────────────────────────────
+model Product {
+  id           Int      @id @default(autoincrement())
+  name         String
+  category     String
+  price        Float
+  oldPrice     Float?
+  rating       Float    @default(0)
+  reviews      Int      @default(0)
+  emoji        String
+  badge        String   @default("")
+  inStock      Boolean  @default(true)
+  stock        Int      @default(0)
+  deliveryDays String
+  description  String
+  details      String[] // PostgreSQL array of strings
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@map("products")
+}
+
+// ── Cart ──────────────────────────────────────────────────────────────────────
+model Cart {
+  id        String     @id @default(uuid())
+  sessionId String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  cartId    String
+  productId Int
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
+  @@map("cart_items")
+}
+
+// ── Order ─────────────────────────────────────────────────────────────────────
+model Order {
+  id                String      @id @default(uuid())
+  sessionId         String
+  status            OrderStatus @default(CONFIRMED)
+  subtotal          Float
+  shippingCost      Float
+  total             Float
+  estimatedDelivery String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  shipping   ShippingAddress?
+  items      OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   String
+  productId Int
+  name      String  // snapshot of product name at time of order
+  emoji     String
+  price     Float   // snapshot of price at time of order
+  quantity  Int
+  subtotal  Float
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("order_items")
+}
+
+model ShippingAddress {
+  id       Int    @id @default(autoincrement())
+  orderId  String @unique
+  name     String
+  email    String
+  address  String
+  city     String
+  postcode String
+  country  String
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("shipping_addresses")
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
